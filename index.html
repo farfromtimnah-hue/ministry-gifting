@@ -190,6 +190,13 @@ input{-webkit-appearance:none;appearance:none;font-family:'Barlow',sans-serif;bo
 .resume-btn{background-color:#2ABFBF;border:none;color:#000000;padding:10px 22px;border-radius:3px;font-family:'Barlow Condensed',sans-serif;font-size:.8rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;touch-action:manipulation;min-height:40px}
 /* ─── CONTINUE LATER BUTTON ───────────────────────────────── */
 .continue-later-btn{display:block;width:100%;margin-top:12px;background:none;border:1px solid #333333;color:#555555;padding:11px;border-radius:3px;font-family:'Barlow Condensed',sans-serif;font-size:.75rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;touch-action:manipulation;min-height:40px}
+.opener-wa{margin-top:18px;text-align:left}
+.save-status{margin-top:10px;font-size:.8rem;line-height:1.4;color:#888888;text-align:center;min-height:1.2em}
+.save-status.bad{color:#ef4444}
+.save-link{display:none;margin-top:12px;padding:14px;border:1px solid rgba(42,191,191,0.3);border-radius:3px;background-color:rgba(42,191,191,0.08);text-align:center}
+.save-link-text{font-size:.85rem;color:#2ABFBF;margin-bottom:10px;line-height:1.45}
+.save-link-btn{display:inline-block;text-decoration:none}
+.save-link-url{display:block;width:100%;box-sizing:border-box;margin-top:10px;padding:8px;background:#242424;border:1px solid #444444;border-radius:3px;color:#AAAAAA;font-size:.75rem}
 .continue-later-btn:active{color:#2ABFBF;border-color:#2ABFBF}
 /* ─── MODAL OVERLAY (Saiba Mais + Confirmations) ─────────── */
 .modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:var(--app-height,100vh);background-color:rgba(0,0,0,0.82);z-index:200;display:none;align-items:flex-end;justify-content:center;padding:0;-webkit-transform:translateZ(0);transform:translateZ(0)}
@@ -311,6 +318,14 @@ input{-webkit-appearance:none;appearance:none;font-family:'Barlow',sans-serif;bo
         <p id="prefnameDesc">Esse e o nome que usaremos ao falar com voce. Pode ser seu apelido, nome do meio, ou como seus amigos te chamam.</p>
         <input type="text" class="prefname-input" id="inputPrefname" placeholder="Seu apelido ou nome preferido" autocomplete="off" autocapitalize="words">
         <div class="prefname-hint" id="prefnameHint">Exemplo: "Bia", "Rafa", "Jo"</div>
+        <div class="field opener-wa">
+          <label id="prefWaLabel">WhatsApp</label>
+          <div class="row-phone">
+            <select id="inputPrefCountry" autocomplete="tel-country-code"></select>
+            <input type="tel" id="inputPrefWhatsapp" placeholder="(813) 000-0000" autocomplete="tel-national">
+          </div>
+          <div class="field-error" id="prefWaError"></div>
+        </div>
         <button type="button" class="prefname-continue-btn" id="prefnameContinueBtn" disabled>
           <span id="prefnameContinueText">Continuar</span>
         </button>
@@ -345,6 +360,12 @@ input{-webkit-appearance:none;appearance:none;font-family:'Barlow',sans-serif;bo
         <button type="button" class="continue-later-btn" id="continueLaterBtn">
           <span id="continueLaterText">Continuar Depois</span>
         </button>
+        <div class="save-status" id="saveStatus" aria-live="polite"></div>
+        <div class="save-link" id="saveLinkWrap">
+          <div class="save-link-text" id="saveLinkText"></div>
+          <a class="resume-btn save-link-btn" id="saveLinkWa" target="_blank" rel="noopener"></a>
+          <input type="text" class="save-link-url" id="saveLinkUrl" readonly>
+        </div>
       </div>
     </div>
   </div>
@@ -393,6 +414,7 @@ input{-webkit-appearance:none;appearance:none;font-family:'Barlow',sans-serif;bo
         <button type="button" class="sub-btn" id="submitBtn" disabled>
           <span id="submitText">Ver Meus Resultados</span>
         </button>
+        <div class="field-error" id="submitError" role="alert"></div>
       </div>
     </div>
   </div>
@@ -481,6 +503,8 @@ input{-webkit-appearance:none;appearance:none;font-family:'Barlow',sans-serif;bo
             </button>
           </div>
         </div>
+
+        <div class="field-error" id="shareError" role="alert"></div>
 
         <!-- Not yet serving submit -->
         <div id="pathNewForm" style="display:none;margin-top:20px">
@@ -1443,19 +1467,27 @@ function applyLang(){
   document.getElementById('modalMinTitle').textContent=t.modalMinTitle;
   document.getElementById('modalGiftEyebrow').textContent=t.modalGiftEyebrow;
   document.getElementById('draftToastText').textContent=t.draftSaved;
+  document.getElementById('prefWaLabel').textContent=SAVE_T[lang].prefWaLabel;
+  showResumeBanner();
   renderCarismaChips();
   if(document.getElementById('screen-assessment').classList.contains('active'))renderQuestion();
   if(document.getElementById('screen-results').classList.contains('active')&&lastScores)renderResults(lastScores,lastSubmittedName);
   renderShareChips();
 }
 
-function setLang(code){lang=code;applyLang()}
+function setLang(code){
+  lang=code;applyLang();
+  if(attemptId){setSaveStatus(saveState);document.getElementById('saveLinkWrap').style.display='none';queueSave()}
+}
 
 /* ─── WELCOME / PREFNAME / ASSESSMENT FLOW ──────────────────────── */
 function startAssessment(){
   current=0;answers={};lastScores=null;lastSubmittedName="";lastSubmissionId=null;
   preferredName="";
+  attemptId=null;attemptRev=0;savedRev=0;setSaveStatus('');
+  document.getElementById('saveLinkWrap').style.display='none';
   document.getElementById('inputPrefname').value="";
+  document.getElementById('inputPrefWhatsapp').value="";
   document.getElementById('prefnameContinueBtn').disabled=true;
   resetShareMore();
   showScreen('prefname');
@@ -1467,14 +1499,22 @@ function handlePrefname(){
   preferredName=val;
   /* Pre-populate the form name field */
   document.getElementById('inputName').value=preferredName;
+  document.getElementById('inputCountryCode').value=document.getElementById('inputPrefCountry').value;
+  document.getElementById('inputWhatsapp').value=document.getElementById('inputPrefWhatsapp').value;
   checkForm();
   showScreen('assessment');
   renderQuestion();
+  attemptId=attemptId||newId();
+  queueSave();
 }
 
 function checkPrefname(){
   var val=document.getElementById('inputPrefname').value.trim();
-  document.getElementById('prefnameContinueBtn').disabled=!val;
+  var digits=document.getElementById('inputPrefWhatsapp').value.replace(/\D/g,'');
+  var bad=digits.length>0&&digits.length<8;
+  var err=document.getElementById('prefWaError');
+  err.textContent=bad?T[lang].whatsappInvalid:'';err.style.display=bad?'block':'none';
+  document.getElementById('prefnameContinueBtn').disabled=!val||bad;
 }
 
 /* ─── QUESTION RENDER ───────────────────────────────────────────── */
@@ -1530,6 +1570,7 @@ function recordAnswer(i){
   answers[current]=i;
   document.querySelectorAll('.scale-btn').forEach(function(btn,idx){btn.className='scale-btn'+(idx===i?' sel':'')});
   var nb=document.getElementById('nextBtn');nb.disabled=false;nb.style.opacity='1';
+  queueSave();
 }
 
 function selectAnswer(i){
@@ -1591,83 +1632,174 @@ function handleBack(){
   else showScreen('prefname');
 }
 
-/* ─── CONTINUE LATER (DRAFT) ────────────────────────────────────── */
-function saveDraft(){
-  /* Save to localStorage first */
-  var draftData={preferred_name:preferredName,answers:answers,current:current,token:resumeToken,lang:lang};
-  try{localStorage.setItem('ltc_draft',JSON.stringify(draftData))}catch(e){}
-  /* POST to server for token */
-  var calRes=calcCalibration();
-  var draftReliabilityAnswer=answers[8]!==undefined?answers[8]:0;
-  var payload={
-    preferred_name:preferredName||null,
-    language:lang.toUpperCase(),
-    calibration_score:calRes!==null?calRes:null,
-    reliability_flag:draftReliabilityAnswer>=4?1:0
-  };
-  if(resumeToken)payload.resume_token=resumeToken;
-  fetch('https://ltc-api.farfromtimnah.workers.dev/draft',{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(payload)
-  }).then(function(r){return r.json()}).then(function(d){
-    if(d&&d.token){
-      resumeToken=d.token;
-      draftData.token=d.token;
-      try{localStorage.setItem('ltc_draft',JSON.stringify(draftData))}catch(e){}
-    }
-  }).catch(function(){});
-  showDraftToast();
-}
+/* ─── SAVE AS YOU GO ─────────────────────────────────────────────
+   Every answer is sent to our server the moment it is chosen. The copy in
+   localStorage is only a backup for a bad connection, never the record. */
+var SAVE_T={"pt": {"prefWaLabel": "WhatsApp (caso você seja interrompido)", "saving": "Salvando...", "saved": "Respostas salvas", "saveFail": "Ainda não salvou. Verifique sua internet. Estamos tentando de novo, mantenha esta página aberta.", "linkText": "Suas respostas estão salvas. Guarde este link para continuar em qualquer aparelho.", "linkBtn": "Enviar meu link no WhatsApp", "linkMsg": "Meu link para continuar a Avaliação de Dons: ", "sending": "Enviando...", "submitFail": "Ainda não conseguimos enviar. Verifique sua internet e toque no botão de novo. Mantenha esta página aberta.", "shareFail": "Não foi possível enviar. Toque no botão de novo.", "resumeDone": "Esta avaliação já foi concluída. Obrigado!", "resumeLoadFail": "Não conseguimos abrir suas respostas. Verifique sua internet e atualize a página."}, "en": {"prefWaLabel": "WhatsApp (in case you get interrupted)", "saving": "Saving...", "saved": "Answers saved", "saveFail": "Not saved yet. Check your internet. We are trying again, keep this page open.", "linkText": "Your answers are saved. Keep this link to continue on any device.", "linkBtn": "Send my link on WhatsApp", "linkMsg": "My link to continue the Gifting Assessment: ", "sending": "Sending...", "submitFail": "We could not send it yet. Check your internet and tap the button again. Keep this page open.", "shareFail": "It could not be sent. Tap the button again.", "resumeDone": "This assessment is already finished. Thank you!", "resumeLoadFail": "We could not open your answers. Check your internet and refresh the page."}, "es": {"prefWaLabel": "WhatsApp (por si te interrumpen)", "saving": "Guardando...", "saved": "Respuestas guardadas", "saveFail": "Todavía no se guardó. Revisa tu internet. Estamos intentando de nuevo, deja esta página abierta.", "linkText": "Tus respuestas están guardadas. Guarda este enlace para continuar en cualquier dispositivo.", "linkBtn": "Enviar mi enlace por WhatsApp", "linkMsg": "Mi enlace para continuar la Evaluación de Dones: ", "sending": "Enviando...", "submitFail": "Todavía no pudimos enviarlo. Revisa tu internet y toca el botón de nuevo. Deja esta página abierta.", "shareFail": "No se pudo enviar. Toca el botón de nuevo.", "resumeDone": "Esta evaluación ya está terminada. ¡Gracias!", "resumeLoadFail": "No pudimos abrir tus respuestas. Revisa tu internet y actualiza la página."}};
+var API='https://ltc-api.farfromtimnah.workers.dev';
+var INSTRUMENT='lt-gifting-2026-09-12';
+var attemptId=null,attemptRev=0,savedRev=0,saveInFlight=null,saveRetry=null,submitting=false,pendingResume=null,resumeState='';
+/* Stable key per question, so stored answers survive a reorder. */
+var QKEYS=(function(){var n={};return ALL_QUESTIONS.map(function(q){var base=q.type==='gifting'?'g:'+String(q.g).replace(/[^A-Za-z0-9_-]/g,'-'):q.type==='disc'?'d:'+q.dim:'cal';n[base]=(n[base]||0)+1;return base+':'+n[base]})})();
 
-function showDraftToast(){
-  var toast=document.getElementById('draftToast');
-  toast.style.display='block';
-  setTimeout(function(){toast.style.display='none'},3000);
+function newId(){
+  if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();
+  var b=new Uint8Array(16);crypto.getRandomValues(b);b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
+  var h=Array.prototype.map.call(b,function(x){return(x+256).toString(16).slice(1)}).join('');
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+}
+function answersByKey(){var o={};Object.keys(answers).forEach(function(i){if(QKEYS[i])o[QKEYS[i]]=answers[i]});return o}
+function answersFromKeys(o){var a={};QKEYS.forEach(function(k,i){if(o&&o[k]!==undefined)a[i]=o[k]});return a}
+function readStore(key){try{return JSON.parse(localStorage.getItem(key))}catch(e){return null}}
+function dropStore(){try{localStorage.removeItem('ltc_attempt');localStorage.removeItem('ltc_draft')}catch(e){}}
+function storeLocal(){
+  try{localStorage.setItem('ltc_attempt',JSON.stringify({id:attemptId,preferred_name:preferredName,language:lang,answers:answersByKey(),rev:attemptRev,invite:resumeToken,cc:document.getElementById('inputCountryCode').value,wa:document.getElementById('inputWhatsapp').value}))}catch(e){}
+}
+function saveBody(){
+  return{attempt_id:attemptId,rev:attemptRev,preferred_name:preferredName||null,language:lang.toUpperCase(),whatsapp:fullWhatsapp()||null,answers:answersByKey(),total_questions:QKEYS.length,instrument:INSTRUMENT,invite_token:resumeToken||null};
+}
+function timedFetch(url,opts,ms){
+  var c=window.AbortController?new AbortController():null,timer=null;
+  if(c){opts.signal=c.signal;timer=setTimeout(function(){c.abort()},ms)}
+  return fetch(url,opts).then(function(r){if(timer)clearTimeout(timer);return r},function(e){if(timer)clearTimeout(timer);throw e});
+}
+var saveState='';
+function setSaveStatus(state){
+  saveState=state;
+  var el=document.getElementById('saveStatus'),t=SAVE_T[lang];
+  el.textContent=state==='ok'?'\u2713 '+t.saved:state==='fail'?t.saveFail:state==='saving'?t.saving:'';
+  el.className='save-status'+(state==='fail'?' bad':'');
+}
+function queueSave(){
+  if(!attemptId||submitting)return Promise.resolve(false);
+  attemptRev++;storeLocal();
+  return flushSave();
+}
+/* One request at a time. Resolves true once the newest answers are on the server. */
+function flushSave(){
+  if(saveInFlight)return saveInFlight.then(function(){return savedRev>=attemptRev?true:flushSave()});
+  if(!attemptId||submitting)return Promise.resolve(false);
+  if(savedRev>=attemptRev)return Promise.resolve(true);
+  if(saveRetry){clearTimeout(saveRetry);saveRetry=null}
+  var body=saveBody(),sentId=attemptId;
+  setSaveStatus('saving');
+  saveInFlight=timedFetch(API+'/attempt',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},15000)
+  .then(function(r){if(!r.ok)throw new Error('save '+r.status);return r.json()})
+  .then(function(d){
+    saveInFlight=null;
+    if(sentId!==attemptId)return false;
+    if(!d||!d.success)throw new Error('save refused');
+    /* Server holds a newer revision (second device): ours is newest on this screen, send again. */
+    if(d.status!=='complete'&&d.rev>body.rev){attemptRev=d.rev+1;return flushSave()}
+    savedRev=body.rev;setSaveStatus('ok');
+    return savedRev>=attemptRev?true:flushSave();
+  })
+  .catch(function(){
+    saveInFlight=null;
+    if(sentId!==attemptId)return false;
+    setSaveStatus('fail');
+    if(!saveRetry)saveRetry=setTimeout(function(){saveRetry=null;flushSave()},4000);
+    return false;
+  });
+  return saveInFlight;
+}
+function saveOnLeave(){
+  if(!attemptId||submitting||savedRev>=attemptRev)return;
+  try{fetch(API+'/attempt',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(saveBody())}).catch(function(){})}catch(e){}
+}
+window.addEventListener('online',function(){flushSave()});
+window.addEventListener('pagehide',saveOnLeave);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')saveOnLeave();else flushSave()});
+
+function resumeLink(){return window.location.origin+window.location.pathname+'?a='+attemptId}
+
+/* "Continue later": show the link only once the server really has the answers. */
+function saveDraft(){
+  attemptId=attemptId||newId();
+  queueSave().then(function(done){
+    if(!done)return;
+    var t=SAVE_T[lang],link=resumeLink();
+    document.getElementById('saveLinkText').textContent=t.linkText;
+    var wa=document.getElementById('saveLinkWa');
+    wa.textContent=t.linkBtn;wa.href='https://wa.me/'+(fullWhatsapp()||'')+'?text='+encodeURIComponent(t.linkMsg+link);
+    document.getElementById('saveLinkUrl').value=link;
+    document.getElementById('saveLinkWrap').style.display='block';
+  });
 }
 
 /* Invite link: ?t=<resume_token> attaches this assessment to an existing
-   person row instead of creating a new one. Takes priority over any draft
-   left in localStorage — an invite is always for a specific person, and a
-   stale draft on a shared device must never ride along on someone's token. */
+   draft person row. A finished or forwarded link is saved as a new person
+   by the server, never discarded. */
 function applyInviteToken(){
   var t=null;
   try{t=new URLSearchParams(window.location.search).get('t')}catch(e){}
   if(!t)return false;
   resumeToken=t;
-  try{localStorage.removeItem('ltc_draft')}catch(e){}
-  var banner=document.getElementById('resumeBanner');
-  if(banner)banner.style.display='none';
   return true;
 }
 
+function showResumeBanner(){
+  var banner=document.getElementById('resumeBanner'),btn=document.getElementById('resumeBtn'),text=document.getElementById('resumeBannerText');
+  if(!resumeState){banner.style.display='none';return}
+  banner.style.display='block';
+  var who=pendingResume&&pendingResume.preferred_name?' ('+pendingResume.preferred_name+')':'';
+  text.textContent=resumeState==='done'?SAVE_T[lang].resumeDone:resumeState==='error'?SAVE_T[lang].resumeLoadFail:T[lang].resumeBannerText;
+  btn.textContent=T[lang].resumeBtn+who;
+  btn.style.display=resumeState==='ready'?'':'none';
+}
+
+function loadAttempt(id,fromLink,local){
+  function ready(data){pendingResume=data;resumeState='ready';if(fromLink&&data.language){lang=String(data.language).toLowerCase();if(!T[lang])lang='pt';applyLang()}showResumeBanner()}
+  function fromLocal(){return{id:id,preferred_name:local.preferred_name,language:local.language,answers:local.answers,rev:local.rev,invite:local.invite,cc:local.cc,wa:local.wa}}
+  timedFetch(API+'/attempt/'+encodeURIComponent(id),{},15000).then(function(r){
+    if(r.status===404){if(local)ready(fromLocal());else{resumeState='error';showResumeBanner()}return null}
+    if(!r.ok)throw new Error('load '+r.status);
+    return r.json();
+  }).then(function(d){
+    if(!d)return;
+    if(d.status==='complete'){if(local)dropStore();if(fromLink){resumeState='done';showResumeBanner()}return}
+    var data={id:id,preferred_name:d.preferred_name,language:d.language,answers:d.answers,rev:d.rev};
+    if(local){data.invite=local.invite;data.cc=local.cc;data.wa=local.wa;if(local.rev>d.rev){data.answers=local.answers;data.rev=local.rev}}
+    ready(data);
+  }).catch(function(){if(local)ready(fromLocal());else{resumeState='error';showResumeBanner()}});
+}
+
 function checkResumeToken(){
-  var raw=null;
-  try{raw=localStorage.getItem('ltc_draft')}catch(e){}
-  if(!raw)return;
-  var data=null;
-  try{data=JSON.parse(raw)}catch(e){}
-  if(!data||!data.answers||Object.keys(data.answers).length<3)return;
-  var banner=document.getElementById('resumeBanner');
-  if(banner)banner.style.display='block';
+  var a=null;
+  try{a=new URLSearchParams(window.location.search).get('a')}catch(e){}
+  var local=readStore('ltc_attempt');
+  if(a){loadAttempt(a,true,local&&local.id===a?local:null);return}
+  if(local&&local.id){
+    if(!resumeToken||local.invite===resumeToken)loadAttempt(local.id,false,local);
+    return;
+  }
+  /* A draft left by the previous version of this page. */
+  var old=readStore('ltc_draft');
+  if(!resumeToken&&old&&old.answers&&Object.keys(old.answers).length>=3){
+    var keyed={};Object.keys(old.answers).forEach(function(i){if(QKEYS[i])keyed[QKEYS[i]]=old.answers[i]});
+    pendingResume={id:null,preferred_name:old.preferred_name,language:old.lang,answers:keyed,rev:0,invite:old.token};
+    resumeState='ready';showResumeBanner();
+  }
 }
 
 function resumeDraft(){
-  var raw=null;
-  try{raw=localStorage.getItem('ltc_draft')}catch(e){}
-  if(!raw)return;
-  var data=null;
-  try{data=JSON.parse(raw)}catch(e){}
+  var data=pendingResume;
   if(!data)return;
+  attemptId=data.id||newId();
+  attemptRev=data.rev||0;savedRev=0;
   preferredName=data.preferred_name||'';
-  answers=data.answers||{};
-  current=data.current||0;
-  resumeToken=data.token||null;
-  if(data.lang)lang=data.lang;
+  answers=answersFromKeys(data.answers);
+  resumeToken=data.invite||resumeToken;
+  if(data.language&&T[String(data.language).toLowerCase()])lang=String(data.language).toLowerCase();
+  applyLang();
   document.getElementById('inputName').value=preferredName;
+  if(data.cc)document.getElementById('inputCountryCode').value=data.cc;
+  if(data.wa)document.getElementById('inputWhatsapp').value=data.wa;
   checkForm();
-  showScreen('assessment');
-  renderQuestion();
+  current=0;while(current<ALL_QUESTIONS.length&&answers[current]!==undefined)current++;
+  if(current>=ALL_QUESTIONS.length){current=ALL_QUESTIONS.length-1;showScreen('form')}
+  else{showScreen('assessment');renderQuestion()}
+  queueSave();
 }
 
 /* ─── FORM VALIDATION ───────────────────────────────────────────── */
@@ -1759,7 +1891,8 @@ function handleSubmit(){
   var fn=document.getElementById('inputFullName').value.trim();
   var e=document.getElementById('inputEmail').value.trim();
   var w=fullWhatsapp();
-  if(!n||!e)return;
+  if(!n||!e||submitting)return;
+  attemptId=attemptId||newId();
   lastScores=calcScores();
   lastSubmittedName=n;
   var scores={};
@@ -1807,19 +1940,28 @@ function handleSubmit(){
     reliability_flag:reliability_flag
   };
   if(resumeToken)payload.resume_token=resumeToken;
-  fetch('https://ltc-api.farfromtimnah.workers.dev/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
-  .then(function(r){return r.json()})
+  attemptRev++;storeLocal();
+  payload.attempt_id=attemptId;payload.rev=attemptRev;payload.answers=answersByKey();
+  payload.total_questions=QKEYS.length;payload.instrument=INSTRUMENT;
+  submitting=true;
+  var btn=document.getElementById('submitBtn'),label=document.getElementById('submitText'),errBox=document.getElementById('submitError');
+  btn.disabled=true;label.textContent=SAVE_T[lang].sending;errBox.style.display='none';
+  function sendFailed(){
+    submitting=false;btn.disabled=false;label.textContent=T[lang].submitBtn;
+    errBox.textContent=SAVE_T[lang].submitFail;errBox.style.display='block';
+    flushSave();
+  }
+  /* Results appear only after the server confirms a saved record. */
+  timedFetch(API+'/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)},45000)
+  .then(function(r){return r.json().then(function(d){if(!r.ok||!d||!d.id)throw new Error('submit '+r.status);return d})})
   .then(function(d){
-    if(d&&d.id){
-      lastSubmissionId=d.id;
-      /* Clear draft from localStorage on successful submission */
-      try{localStorage.removeItem('ltc_draft')}catch(e2){}
-      resumeToken=null;
-    }
-  })
-  .catch(function(){});
-  renderResults(lastScores,lastSubmittedName,discData);
-  showScreen('results');
+    lastSubmissionId=d.id;
+    dropStore();resumeToken=null;attemptId=null;pendingResume=null;resumeState='';
+    submitting=false;btn.disabled=false;label.textContent=T[lang].submitBtn;
+    showResumeBanner();
+    renderResults(lastScores,lastSubmittedName,discData);
+    showScreen('results');
+  },sendFailed);
 }
 
 /* ─── RESULTS RENDER ─────────────────────────────────────────────── */
@@ -2319,14 +2461,19 @@ function submitShareMore(){
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify(payload)
   })
-  .then(function(){
+  .then(function(r){
+    if(!r.ok)throw new Error('share '+r.status);
+    document.getElementById('shareError').style.display='none';
     document.getElementById('shareSuccess').style.display='block';
     document.getElementById('shareForm').classList.remove('visible');
     document.getElementById('pathServing').style.display='none';
     document.getElementById('pathNew').style.display='none';
     document.getElementById('pathNewForm').style.display='none';
   })
-  .catch(function(){if(btn)btn.disabled=false;if(btnNew)btnNew.disabled=false});
+  .catch(function(){
+    if(btn)btn.disabled=false;if(btnNew)btnNew.disabled=false;
+    var se=document.getElementById('shareError');se.textContent=SAVE_T[lang].shareFail;se.style.display='block';
+  });
 }
 
 document.getElementById('photoInput').addEventListener('change',function(e){
@@ -2343,6 +2490,9 @@ document.getElementById('photoInput').addEventListener('change',function(e){
 
 function handleRetake(){
   answers={};current=0;lastScores=null;lastSubmittedName='';lastSubmissionId=null;preferredName='';
+  attemptId=null;attemptRev=0;savedRev=0;setSaveStatus('');
+  document.getElementById('saveLinkWrap').style.display='none';
+  document.getElementById('inputPrefWhatsapp').value='';
   document.getElementById('inputPrefname').value='';
   document.getElementById('inputName').value='';
   document.getElementById('inputFullName').value='';
@@ -2365,8 +2515,10 @@ function openCtaWhatsApp(){
 }
 
 /* ─── INIT ───────────────────────────────────────────────────────── */
+document.getElementById('inputPrefCountry').innerHTML=document.getElementById('inputCountryCode').innerHTML;
 applyLang();
-if(!applyInviteToken())checkResumeToken();
+applyInviteToken();checkResumeToken();
+document.getElementById('inputPrefWhatsapp').addEventListener('input',checkPrefname);
 
 /* ─── EVENT WIRING (iOS-safe: touchstart + click, bottom of body) ── */
 document.getElementById('langBtnPT').addEventListener('touchstart',function(e){e.preventDefault();setLang('pt')},{passive:false});
