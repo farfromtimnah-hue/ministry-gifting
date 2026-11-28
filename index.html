@@ -795,7 +795,7 @@ var T={
     sc2Title:"Perfil Completo de Dons",
     sc2BarsLabel:"Todos os Dons",
     footerTag:"Avaliacao de Dons",
-    waMsg:function(name,top3){return"Ola! Fiz a Avaliacao de Dons da Lagoinha Tampa e quero compartilhar com voce! Meu nome eh "+name+" e meus principais dons sao:\n\n1. "+top3[0]+"\n2. "+top3[1]+"\n3. "+top3[2]+"\n\nFiz a avaliacao em: https://farfromtimnah-hue.github.io/ministry-gifting/"},
+    waMsg:function(name,top3){return"Ola! Fiz a Avaliacao de Dons da Lagoinha Tampa e quero compartilhar com voce! Meu nome eh "+name+" e meus principais dons sao:\n\n1. "+top3[0]+"\n2. "+top3[1]+"\n3. "+top3[2]+"\n\nFiz a avaliacao em: https://dons.lagoinhatampa.com/"},
     ctaWaMsg:function(name){return"Ola, Pra Alice! Tudo bem? 😊 Me chamo "+name+" e acabei de fazer a Avaliacao de Dons da Lagoinha Tampa. Fiquei muito animado com os resultados e adoraria conversar com voce sobre meus dons aqui na Lagoinha. Quando seria um bom momento? Muito obrigado!"}
   },
   en:{
@@ -896,7 +896,7 @@ var T={
     sc2Title:"Full Gifting Profile",
     sc2BarsLabel:"All Giftings",
     footerTag:"Gifting Assessment",
-    waMsg:function(name,top3){return"Hey! I just completed the Lagoinha Tampa Gifting Assessment and wanted to share with you! My name is "+name+" and my top giftings are:\n\n1. "+top3[0]+"\n2. "+top3[1]+"\n3. "+top3[2]+"\n\nTake the assessment at: https://farfromtimnah-hue.github.io/ministry-gifting/"},
+    waMsg:function(name,top3){return"Hey! I just completed the Lagoinha Tampa Gifting Assessment and wanted to share with you! My name is "+name+" and my top giftings are:\n\n1. "+top3[0]+"\n2. "+top3[1]+"\n3. "+top3[2]+"\n\nTake the assessment at: https://dons.lagoinhatampa.com/"},
     ctaWaMsg:function(name){return"Hi Pra Alice! 😊 My name is "+name+" and I just finished the Lagoinha Tampa Gifting Assessment. I was really excited about my results and would love to chat with you about my giftings here at Lagoinha. When would be a good time? Thank you so much!"}
   },
   es:{
@@ -996,7 +996,7 @@ var T={
     sc2Title:"Perfil Completo de Dones",
     sc2BarsLabel:"Todos los Dones",
     footerTag:"Evaluacion de Dones",
-    waMsg:function(name,top3){return"Hola! Hice la Evaluacion de Dones de Lagoinha Tampa y quiero compartirla contigo! Mi nombre es "+name+" y mis principales dones son:\n\n1. "+top3[0]+"\n2. "+top3[1]+"\n3. "+top3[2]+"\n\nHice la evaluacion en: https://farfromtimnah-hue.github.io/ministry-gifting/"},
+    waMsg:function(name,top3){return"Hola! Hice la Evaluacion de Dones de Lagoinha Tampa y quiero compartirla contigo! Mi nombre es "+name+" y mis principales dones son:\n\n1. "+top3[0]+"\n2. "+top3[1]+"\n3. "+top3[2]+"\n\nHice la evaluacion en: https://dons.lagoinhatampa.com/"},
     ctaWaMsg:function(name){return"Hola Pra Alice! Como estas? Mi nombre es "+name+" y acabo de hacer la Evaluacion de Dones de Lagoinha Tampa. Me emocione mucho con los resultados y me encantaria hablar contigo sobre mis dones aqui en Lagoinha. Cuando seria un buen momento? Muchas gracias!"}
   }
 };
@@ -2154,7 +2154,7 @@ function copyResultsText(){
   lines.push(t.topLabel+':');
   lastScores.slice(0,3).forEach(function(g,i){lines.push((i+1)+'. '+g[lang].name+' ('+g.pct+'%)')});
   lines.push('');
-  lines.push('https://farfromtimnah-hue.github.io/ministry-gifting/');
+  lines.push('https://dons.lagoinhatampa.com/');
   var text=lines.join('\n');
   if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(function(){flashCopied()}).catch(function(){fallbackCopy(text)});
