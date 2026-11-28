@@ -301,7 +301,7 @@ input{-webkit-appearance:none;appearance:none;font-family:'Barlow',sans-serif;bo
       <button type="button" class="start-btn" id="startBtn">
         <span id="startBtnText">Comecar Avaliacao</span> ->
       </button>
-      <p class="meta"><span id="minutesMeta">59</span> <span id="minutesText">perguntas . ~20 minutos</span></p>
+      <p class="meta"><span id="minutesMeta">72</span> <span id="minutesText">perguntas . ~20 minutos</span></p>
       <div class="resume-banner" id="resumeBanner">
         <div class="resume-banner-text" id="resumeBannerText">Voce tem uma avaliacao em andamento.</div>
         <button type="button" class="resume-btn" id="resumeBtn">Continuar de onde parei</button>
@@ -1468,6 +1468,8 @@ function applyLang(){
   document.getElementById('modalGiftEyebrow').textContent=t.modalGiftEyebrow;
   document.getElementById('draftToastText').textContent=t.draftSaved;
   document.getElementById('prefWaLabel').textContent=SAVE_T[lang].prefWaLabel;
+  document.getElementById('inputPrefname').placeholder=t.namePh;
+  document.getElementById('minutesMeta').textContent=ALL_QUESTIONS.length;
   showResumeBanner();
   renderCarismaChips();
   if(document.getElementById('screen-assessment').classList.contains('active'))renderQuestion();
