@@ -197,6 +197,7 @@ input{-webkit-appearance:none;appearance:none;font-family:'Barlow',sans-serif;bo
 .save-link-text{font-size:.85rem;color:#2ABFBF;margin-bottom:10px;line-height:1.45}
 .save-link-btn{display:inline-block;text-decoration:none}
 .save-link-url{display:block;width:100%;box-sizing:border-box;margin-top:10px;padding:8px;background:#242424;border:1px solid #444444;border-radius:3px;color:#AAAAAA;font-size:.75rem}
+.find-new-btn{display:inline-block;margin-left:8px;background:none;border:1px solid #444444;color:#AAAAAA;padding:9px 18px;border-radius:3px;font-family:'Barlow Condensed',sans-serif;font-size:.8rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;touch-action:manipulation}
 .continue-later-btn:active{color:#2ABFBF;border-color:#2ABFBF}
 /* ─── MODAL OVERLAY (Saiba Mais + Confirmations) ─────────── */
 .modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:var(--app-height,100vh);background-color:rgba(0,0,0,0.82);z-index:200;display:none;align-items:flex-end;justify-content:center;padding:0;-webkit-transform:translateZ(0);transform:translateZ(0)}
@@ -325,6 +326,11 @@ input{-webkit-appearance:none;appearance:none;font-family:'Barlow',sans-serif;bo
             <input type="tel" id="inputPrefWhatsapp" placeholder="(813) 000-0000" autocomplete="tel-national">
           </div>
           <div class="field-error" id="prefWaError"></div>
+        </div>
+        <div class="save-link" id="findBox" aria-live="polite">
+          <div class="save-link-text" id="findText"></div>
+          <button type="button" class="resume-btn" id="findContinueBtn"></button>
+          <button type="button" class="find-new-btn" id="findNewBtn"></button>
         </div>
         <button type="button" class="prefname-continue-btn" id="prefnameContinueBtn" disabled>
           <span id="prefnameContinueText">Continuar</span>
@@ -1470,6 +1476,7 @@ function applyLang(){
   document.getElementById('prefWaLabel').textContent=SAVE_T[lang].prefWaLabel;
   document.getElementById('inputPrefname').placeholder=t.namePh;
   document.getElementById('minutesMeta').textContent=ALL_QUESTIONS.length;
+  renderFind();
   showResumeBanner();
   renderCarismaChips();
   if(document.getElementById('screen-assessment').classList.contains('active'))renderQuestion();
@@ -1486,7 +1493,7 @@ function setLang(code){
 function startAssessment(){
   current=0;answers={};lastScores=null;lastSubmittedName="";lastSubmissionId=null;
   preferredName="";
-  attemptId=null;attemptRev=0;savedRev=0;setSaveStatus('');
+  attemptId=null;attemptRev=0;savedRev=0;setSaveStatus('');resetFind();
   document.getElementById('saveLinkWrap').style.display='none';
   document.getElementById('inputPrefname').value="";
   document.getElementById('inputPrefWhatsapp').value="";
@@ -1495,7 +1502,57 @@ function startAssessment(){
   showScreen('prefname');
 }
 
+/* Private windows keep nothing, so before starting we ask the server whether
+   this name and number already have unfinished answers. */
+var findState='',findHit=null,findRun=0;
+function renderFind(){
+  var box=document.getElementById('findBox'),go=document.getElementById('prefnameContinueBtn');
+  box.style.display=findState?'block':'none';
+  go.style.display=findState?'none':'';
+  if(!findState)return;
+  var t=SAVE_T[lang],a=document.getElementById('findContinueBtn'),b=document.getElementById('findNewBtn');
+  document.getElementById('findText').textContent=findState==='looking'?t.findLooking:findState==='fail'?t.findFail:t.findFound.replace('{n}',findHit.answered_count).replace('{t}',findHit.total_questions||ALL_QUESTIONS.length);
+  a.textContent=findState==='fail'?t.findRetry:t.findContinue;b.textContent=t.findNew;
+  a.style.display=b.style.display=findState==='looking'?'none':'';
+}
+function resetFind(){findRun++;findState='';findHit=null;renderFind()}
 function handlePrefname(){
+  var val=document.getElementById('inputPrefname').value.trim();
+  if(!val||findState)return;
+  var digits=document.getElementById('inputPrefWhatsapp').value.replace(/\D/g,'');
+  if(attemptId||digits.length<8){beginAssessment();return}
+  lookForSaved();
+}
+function lookForSaved(){
+  var run=++findRun,name=document.getElementById('inputPrefname').value.trim();
+  document.getElementById('inputCountryCode').value=document.getElementById('inputPrefCountry').value;
+  document.getElementById('inputWhatsapp').value=document.getElementById('inputPrefWhatsapp').value;
+  findState='looking';renderFind();
+  timedFetch(API+'/attempt/find',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({preferred_name:name,whatsapp:fullWhatsapp()})},15000)
+  .then(function(r){if(!r.ok)throw new Error('find '+r.status);return r.json()})
+  .then(function(d){
+    if(run!==findRun)return;
+    if(d&&d.found){findHit=d;findState='found';renderFind()}
+    else{resetFind();beginAssessment()}
+  })
+  .catch(function(){if(run!==findRun)return;findState='fail';renderFind()});
+}
+function continueFound(){
+  if(findState==='fail'){lookForSaved();return}
+  if(findState!=='found')return;
+  var id=findHit.attempt_id,hit=findHit,run=++findRun;
+  findState='looking';renderFind();
+  timedFetch(API+'/attempt/'+encodeURIComponent(id),{},15000)
+  .then(function(r){if(!r.ok)throw new Error('load '+r.status);return r.json()})
+  .then(function(d){
+    if(run!==findRun)return;
+    pendingResume={id:id,preferred_name:d.preferred_name,language:lang,answers:d.answers,rev:d.rev,cc:document.getElementById('inputCountryCode').value,wa:document.getElementById('inputWhatsapp').value};
+    resetFind();resumeDraft();
+  })
+  .catch(function(){if(run!==findRun)return;findHit=hit;findState='fail';renderFind()});
+}
+function startOver(){if(findState==='found'||findState==='fail'){resetFind();beginAssessment()}}
+function beginAssessment(){
   var val=document.getElementById('inputPrefname').value.trim();
   if(!val)return;
   preferredName=val;
@@ -1511,6 +1568,7 @@ function handlePrefname(){
 }
 
 function checkPrefname(){
+  if(findState)resetFind();
   var val=document.getElementById('inputPrefname').value.trim();
   var digits=document.getElementById('inputPrefWhatsapp').value.replace(/\D/g,'');
   var bad=digits.length>0&&digits.length<8;
@@ -1637,7 +1695,7 @@ function handleBack(){
 /* ─── SAVE AS YOU GO ─────────────────────────────────────────────
    Every answer is sent to our server the moment it is chosen. The copy in
    localStorage is only a backup for a bad connection, never the record. */
-var SAVE_T={"pt": {"prefWaLabel": "WhatsApp (caso você seja interrompido)", "saving": "Salvando...", "saved": "Respostas salvas", "saveFail": "Ainda não salvou. Verifique sua internet. Estamos tentando de novo, mantenha esta página aberta.", "linkText": "Suas respostas estão salvas. Guarde este link para continuar em qualquer aparelho.", "linkBtn": "Enviar meu link no WhatsApp", "linkMsg": "Meu link para continuar a Avaliação de Dons: ", "sending": "Enviando...", "submitFail": "Ainda não conseguimos enviar. Verifique sua internet e toque no botão de novo. Mantenha esta página aberta.", "shareFail": "Não foi possível enviar. Toque no botão de novo.", "resumeDone": "Esta avaliação já foi concluída. Obrigado!", "resumeLoadFail": "Não conseguimos abrir suas respostas. Verifique sua internet e atualize a página."}, "en": {"prefWaLabel": "WhatsApp (in case you get interrupted)", "saving": "Saving...", "saved": "Answers saved", "saveFail": "Not saved yet. Check your internet. We are trying again, keep this page open.", "linkText": "Your answers are saved. Keep this link to continue on any device.", "linkBtn": "Send my link on WhatsApp", "linkMsg": "My link to continue the Gifting Assessment: ", "sending": "Sending...", "submitFail": "We could not send it yet. Check your internet and tap the button again. Keep this page open.", "shareFail": "It could not be sent. Tap the button again.", "resumeDone": "This assessment is already finished. Thank you!", "resumeLoadFail": "We could not open your answers. Check your internet and refresh the page."}, "es": {"prefWaLabel": "WhatsApp (por si te interrumpen)", "saving": "Guardando...", "saved": "Respuestas guardadas", "saveFail": "Todavía no se guardó. Revisa tu internet. Estamos intentando de nuevo, deja esta página abierta.", "linkText": "Tus respuestas están guardadas. Guarda este enlace para continuar en cualquier dispositivo.", "linkBtn": "Enviar mi enlace por WhatsApp", "linkMsg": "Mi enlace para continuar la Evaluación de Dones: ", "sending": "Enviando...", "submitFail": "Todavía no pudimos enviarlo. Revisa tu internet y toca el botón de nuevo. Deja esta página abierta.", "shareFail": "No se pudo enviar. Toca el botón de nuevo.", "resumeDone": "Esta evaluación ya está terminada. ¡Gracias!", "resumeLoadFail": "No pudimos abrir tus respuestas. Revisa tu internet y actualiza la página."}};
+var SAVE_T={"pt": {"prefWaLabel": "WhatsApp (caso você seja interrompido)", "saving": "Salvando...", "saved": "Respostas salvas", "saveFail": "Ainda não salvou. Verifique sua internet. Estamos tentando de novo, mantenha esta página aberta.", "linkText": "Suas respostas estão salvas. Guarde este link para continuar em qualquer aparelho.", "linkBtn": "Enviar meu link no WhatsApp", "linkMsg": "Meu link para continuar a Avaliação de Dons: ", "sending": "Enviando...", "submitFail": "Ainda não conseguimos enviar. Verifique sua internet e toque no botão de novo. Mantenha esta página aberta.", "shareFail": "Não foi possível enviar. Toque no botão de novo.", "resumeDone": "Esta avaliação já foi concluída. Obrigado!", "resumeLoadFail": "Não conseguimos abrir suas respostas. Verifique sua internet e atualize a página.", "findLooking": "Procurando suas respostas salvas...", "findFound": "Encontramos suas respostas salvas: {n} de {t}.", "findContinue": "Continuar", "findNew": "Começar do zero", "findFail": "Não conseguimos verificar se há respostas salvas. Verifique sua internet.", "findRetry": "Tentar de novo"}, "en": {"prefWaLabel": "WhatsApp (in case you get interrupted)", "saving": "Saving...", "saved": "Answers saved", "saveFail": "Not saved yet. Check your internet. We are trying again, keep this page open.", "linkText": "Your answers are saved. Keep this link to continue on any device.", "linkBtn": "Send my link on WhatsApp", "linkMsg": "My link to continue the Gifting Assessment: ", "sending": "Sending...", "submitFail": "We could not send it yet. Check your internet and tap the button again. Keep this page open.", "shareFail": "It could not be sent. Tap the button again.", "resumeDone": "This assessment is already finished. Thank you!", "resumeLoadFail": "We could not open your answers. Check your internet and refresh the page.", "findLooking": "Looking for your saved answers...", "findFound": "We found your saved answers: {n} of {t}.", "findContinue": "Continue", "findNew": "Start over", "findFail": "We could not check for saved answers. Check your internet.", "findRetry": "Try again"}, "es": {"prefWaLabel": "WhatsApp (por si te interrumpen)", "saving": "Guardando...", "saved": "Respuestas guardadas", "saveFail": "Todavía no se guardó. Revisa tu internet. Estamos intentando de nuevo, deja esta página abierta.", "linkText": "Tus respuestas están guardadas. Guarda este enlace para continuar en cualquier dispositivo.", "linkBtn": "Enviar mi enlace por WhatsApp", "linkMsg": "Mi enlace para continuar la Evaluación de Dones: ", "sending": "Enviando...", "submitFail": "Todavía no pudimos enviarlo. Revisa tu internet y toca el botón de nuevo. Deja esta página abierta.", "shareFail": "No se pudo enviar. Toca el botón de nuevo.", "resumeDone": "Esta evaluación ya está terminada. ¡Gracias!", "resumeLoadFail": "No pudimos abrir tus respuestas. Revisa tu internet y actualiza la página.", "findLooking": "Buscando tus respuestas guardadas...", "findFound": "Encontramos tus respuestas guardadas: {n} de {t}.", "findContinue": "Continuar", "findNew": "Empezar de nuevo", "findFail": "No pudimos revisar si hay respuestas guardadas. Revisa tu internet.", "findRetry": "Intentar de nuevo"}};
 var API='https://ltc-api.farfromtimnah.workers.dev';
 var INSTRUMENT='lt-gifting-2026-09-12';
 var attemptId=null,attemptRev=0,savedRev=0,saveInFlight=null,saveRetry=null,submitting=false,pendingResume=null,resumeState='';
@@ -2492,7 +2550,7 @@ document.getElementById('photoInput').addEventListener('change',function(e){
 
 function handleRetake(){
   answers={};current=0;lastScores=null;lastSubmittedName='';lastSubmissionId=null;preferredName='';
-  attemptId=null;attemptRev=0;savedRev=0;setSaveStatus('');
+  attemptId=null;attemptRev=0;savedRev=0;setSaveStatus('');resetFind();
   document.getElementById('saveLinkWrap').style.display='none';
   document.getElementById('inputPrefWhatsapp').value='';
   document.getElementById('inputPrefname').value='';
@@ -2521,6 +2579,12 @@ document.getElementById('inputPrefCountry').innerHTML=document.getElementById('i
 applyLang();
 applyInviteToken();checkResumeToken();
 document.getElementById('inputPrefWhatsapp').addEventListener('input',checkPrefname);
+document.getElementById('inputPrefCountry').addEventListener('change',checkPrefname);
+[['findContinueBtn',continueFound],['findNewBtn',startOver]].forEach(function(p){
+  var el=document.getElementById(p[0]);
+  el.addEventListener('touchstart',function(e){e.preventDefault();p[1]()},{passive:false});
+  el.addEventListener('click',p[1]);
+});
 
 /* ─── EVENT WIRING (iOS-safe: touchstart + click, bottom of body) ── */
 document.getElementById('langBtnPT').addEventListener('touchstart',function(e){e.preventDefault();setLang('pt')},{passive:false});
